@@ -1,1 +1,4 @@
 config.php
+/cache/*
+!/cache/.gitkeep
+/docs/

@@ -1,0 +1,85 @@
+<?php
+
+class AuthController
+{
+    public function form(string $page, string $method): array
+    {
+        if (isset($_SESSION['user_id'])) {
+            redirectTo('account');
+        }
+
+        $registering = $page === 'register';
+        $title = $registering ? 'Register' : 'Log in';
+        $notice = $_SESSION['notice'] ?? '';
+        unset($_SESSION['notice']);
+        $email = '';
+        $error = '';
+
+        if ($method === 'POST') {
+            $email = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+            $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+
+            try {
+                $error = $registering
+                    ? $this->register($email, $password)
+                    : $this->login($email, $password);
+            } catch (PDOException $exception) {
+                if ($registering && ($exception->errorInfo[1] ?? null) === 1062) {
+                    $error = 'That email address is already registered.';
+                } else {
+                    error_log('BookVerse authentication error ' . $exception->getCode());
+                    http_response_code(503);
+                    $error = 'Service temporarily unavailable. Please try again later.';
+                }
+            }
+        }
+
+        return compact('title', 'email', 'error', 'notice', 'registering');
+    }
+
+    private function register(string $email, string $password): string
+    {
+        $error = User::registrationError($email, $password);
+        if ($error !== null) {
+            return $error;
+        }
+
+        (new User(database()))->create($email, $password);
+        $_SESSION['notice'] = 'Account created. Log in to continue.';
+        redirectTo('login');
+    }
+
+    private function login(string $email, string $password): string
+    {
+        $error = 'Incorrect email or password.';
+        if (
+            strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)
+            || $password === '' || strlen($password) > 72 || str_contains($password, "\0")
+        ) {
+            return $error;
+        }
+
+        $id = (new User(database()))->authenticate($email, $password);
+        if ($id === null || !session_regenerate_id(true)) {
+            return $error;
+        }
+
+        $_SESSION = ['user_id' => $id, 'last_activity' => time()];
+        redirectTo('account');
+    }
+
+    public function logout(): never
+    {
+        session_unset();
+
+        if (ini_get('session.use_cookies')) {
+            $params = session_get_cookie_params();
+            unset($params['lifetime']);
+            $params['expires'] = time() - 3600;
+            setcookie(session_name(), '', $params);
+        }
+
+        session_destroy();
+        redirectTo('login');
+    }
+}
