@@ -18,7 +18,7 @@ function route(mixed $page, string $method): array
             (new AuthController())->logout();
         }
 
-        if (!in_array($page, ['login', 'register'], true)) {
+        if (!in_array($page, ['login', 'register', 'home', 'add', 'edit', 'delete', 'saved', 'liked', 'settings'], true)) {
             http_response_code(405);
             exit;
         }
@@ -28,8 +28,27 @@ function route(mixed $page, string $method): array
     }
 
     switch ($page) {
+        case 'landing':
+            if (isset($_SESSION['user_id'])) {
+                redirectTo('home');
+            }
+            return ['landing', ['title' => 'Second Hand Textbook Exchange']];
+
         case 'home':
-            return ['home', ['title' => 'Second Hand Textbook Exchange']];
+        case 'add':
+        case 'activity':
+        case 'edit':
+        case 'delete':
+        case 'saved':
+        case 'liked':
+            require __DIR__ . '/auth_check.php';
+            require_once __DIR__ . '/models/Book.php';
+            require_once __DIR__ . '/models/BookImages.php';
+            require_once __DIR__ . '/controllers/BookController.php';
+
+            $controller = new BookController(new Book(database()));
+            [$view, $data] = $controller->show($page, $method, (int) $account['id']);
+            return [$view, $data + ['account' => $account]];
 
         case 'login':
         case 'register':
@@ -38,6 +57,12 @@ function route(mixed $page, string $method): array
         case 'account':
             require __DIR__ . '/auth_check.php';
             return ['account', ['title' => 'My account', 'account' => $account]];
+
+        case 'settings':
+            require __DIR__ . '/auth_check.php';
+            require_once __DIR__ . '/controllers/SettingsController.php';
+            $controller = new SettingsController(new User(database()));
+            return ['settings', $controller->show($account, $method)];
 
         case 'admin':
             require __DIR__ . '/admin_check.php';

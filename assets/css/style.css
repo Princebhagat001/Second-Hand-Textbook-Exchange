@@ -46,6 +46,16 @@ header {
     border-bottom: 1px solid var(--line);
 }
 
+header .row {
+    min-height: 62px;
+    padding-block: 0.6rem;
+    gap: 1rem;
+}
+
+header .button {
+    padding: 0.4rem 1.2rem;
+}
+
 footer {
     border-top: 1px solid var(--line);
 }

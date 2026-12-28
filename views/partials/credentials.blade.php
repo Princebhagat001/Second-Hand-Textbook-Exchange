@@ -4,6 +4,11 @@
     <p role="alert">{{ $error }}</p>
 @endif
 
+@if($registering)
+    <label for="nickname">Nickname</label>
+    <input id="nickname" name="nickname" autocomplete="nickname" maxlength="40" value="{{ $nickname }}" required>
+@endif
+
 <label for="email">Email address</label>
 <input
     id="email"

@@ -5,23 +5,24 @@ class AuthController
     public function form(string $page, string $method): array
     {
         if (isset($_SESSION['user_id'])) {
-            redirectTo('account');
+            redirectTo('home');
         }
 
         $registering = $page === 'register';
         $title = $registering ? 'Register' : 'Log in';
-        $notice = $_SESSION['notice'] ?? '';
-        unset($_SESSION['notice']);
+        $notice = takeNotice('notice');
         $email = '';
+        $nickname = '';
         $error = '';
 
         if ($method === 'POST') {
-            $email = is_string($_POST['email'] ?? null) ? trim($_POST['email']) : '';
+            $nickname = inputText($_POST, 'nickname');
+            $email = inputText($_POST, 'email');
             $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
 
             try {
                 $error = $registering
-                    ? $this->register($email, $password)
+                    ? $this->register($email, $password, $nickname)
                     : $this->login($email, $password);
             } catch (PDOException $exception) {
                 if ($registering && ($exception->errorInfo[1] ?? null) === 1062) {
@@ -34,17 +35,17 @@ class AuthController
             }
         }
 
-        return compact('title', 'email', 'error', 'notice', 'registering');
+        return compact('title', 'email', 'nickname', 'error', 'notice', 'registering');
     }
 
-    private function register(string $email, string $password): string
+    private function register(string $email, string $password, string $nickname): string
     {
-        $error = User::registrationError($email, $password);
+        $error = User::registrationError($email, $password, $nickname);
         if ($error !== null) {
             return $error;
         }
 
-        (new User(database()))->create($email, $password);
+        (new User(database()))->create($email, $password, $nickname);
         $_SESSION['notice'] = 'Account created. Log in to continue.';
         redirectTo('login');
     }
@@ -65,7 +66,7 @@ class AuthController
         }
 
         $_SESSION = ['user_id' => $id, 'last_activity' => time()];
-        redirectTo('account');
+        redirectTo('home');
     }
 
     public function logout(): never
