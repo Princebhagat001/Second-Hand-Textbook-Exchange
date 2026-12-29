@@ -517,3 +517,38 @@ button.avatar:hover {
         padding: 1.5rem 0;
     }
 }
+
+.admin-row, .moderation {
+    padding: 1rem;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+}
+
+.admin-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.moderation {
+    display: grid;
+    gap: .5rem;
+    background: #f1f4e9;
+    margin-top: auto;
+}
+
+.moderation summary {
+    cursor: pointer;
+    padding-top: .6rem;
+    font-weight: 600;
+}
+
+.moderation textarea {
+    display: block;
+    width: 100%;
+    min-height: 5rem;
+    margin: .5rem 0;
+    font: inherit;
+}

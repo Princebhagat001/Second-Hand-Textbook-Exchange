@@ -17,7 +17,7 @@ try {
     exit('Account verification is temporarily unavailable.');
 }
 
-if (!$account) {
+if (!$account || $account['blocked']) {
     session_unset();
     session_destroy();
     redirectTo('login');

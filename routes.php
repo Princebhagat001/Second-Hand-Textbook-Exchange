@@ -10,6 +10,13 @@ function route(mixed $page, string $method): array
     if ($method === 'POST') {
         $token = $_POST['token'] ?? null;
         if (!is_string($token) || !hash_equals($_SESSION['token'], $token)) {
+            if ($page === 'login') {
+                if (isset($_SESSION['user_id'])) {
+                    redirectTo('home');
+                }
+                $_SESSION['notice'] = 'This login form expired. Please sign in again.';
+                redirectTo('login');
+            }
             http_response_code(403);
             exit('Please reload the page and try again.');
         }
@@ -18,7 +25,7 @@ function route(mixed $page, string $method): array
             (new AuthController())->logout();
         }
 
-        if (!in_array($page, ['login', 'register', 'home', 'add', 'edit', 'delete', 'saved', 'liked', 'settings'], true)) {
+        if (!in_array($page, ['login', 'register', 'home', 'add', 'edit', 'delete', 'saved', 'liked', 'settings', 'admin', 'users'], true)) {
             http_response_code(405);
             exit;
         }
@@ -42,6 +49,10 @@ function route(mixed $page, string $method): array
         case 'saved':
         case 'liked':
             require __DIR__ . '/auth_check.php';
+            if ($account['role'] === 'admin' && !in_array($page, ['saved', 'liked'], true)
+                && !($page === 'home' && $method === 'POST')) {
+                redirectTo($page === 'activity' ? 'history' : 'admin');
+            }
             require_once __DIR__ . '/models/Book.php';
             require_once __DIR__ . '/models/BookImages.php';
             require_once __DIR__ . '/controllers/BookController.php';
@@ -65,8 +76,21 @@ function route(mixed $page, string $method): array
             return ['settings', $controller->show($account, $method)];
 
         case 'admin':
+        case 'users':
+        case 'history':
             require __DIR__ . '/admin_check.php';
-            return ['admin.index', ['title' => 'Admin access', 'account' => $account]];
+            require_once __DIR__ . '/models/Book.php';
+            require_once __DIR__ . '/models/BookImages.php';
+            require_once __DIR__ . '/models/Moderation.php';
+            require_once __DIR__ . '/controllers/AdminController.php';
+            $controller = new AdminController(new Moderation(database()), new Book(database()));
+            try {
+                return $controller->show($page === 'history' ? 'activity' : $page, $method, $account);
+            } catch (PDOException $e) {
+                error_log('BookVerse moderation error ' . $e->getCode());
+                http_response_code(503);
+                exit('Moderation temporarily unavailable.');
+            }
 
         default:
             http_response_code(404);

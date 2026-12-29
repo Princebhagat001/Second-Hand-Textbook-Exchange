@@ -34,12 +34,15 @@
             </details>
         @endif
     </div>
+    @if($page === 'admin')
+        @include('admin.controls')
+    @endif
     @if($page === 'activity')
         @include('books.owner', ['book' => $book])
     @else
         <div class="book-actions">
             @foreach(['saved' => 'Save', 'liked' => 'Like'] as $kind => $action)
-                <form method="post" action="?page={{ $page }}">
+                <form method="post" action="?page={{ $page === 'admin' ? 'home' : $page }}">
                     @include('partials.token')
                     <input type="hidden" name="book_id" value="{{ $book['id'] }}">
                     <input type="hidden" name="kind" value="{{ $kind }}">

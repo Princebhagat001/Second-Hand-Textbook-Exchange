@@ -17,14 +17,17 @@ class Book
             default => '',
         };
 
+        $order = $page === 'admin' ? "FIELD(b.status,'pending','changes','restricted','published')," : '';
+        $visibility = $page === 'admin' ? '' : "AND b.status = 'published'";
         $query = $this->pdo->prepare(
-            "SELECT b.id, b.title, b.author, b.edition, b.book_condition, b.cover, b.description, b.image_files,
+            "SELECT b.*, u.nickname,
                     s.book_id IS NOT NULL AS saved, l.book_id IS NOT NULL AS liked
              FROM bookverse_books b
+             JOIN bookverse_users u ON u.id = b.owner_id
              LEFT JOIN bookverse_marks s ON s.book_id = b.id AND s.user_id = ? AND s.kind = 'saved'
              LEFT JOIN bookverse_marks l ON l.book_id = b.id AND l.user_id = ? AND l.kind = 'liked'
-             WHERE b.owner_id <> ? $filter
-             ORDER BY b.created_at DESC, b.id DESC"
+             WHERE b.owner_id <> ? $visibility $filter
+             ORDER BY $order b.created_at DESC, b.id DESC"
         );
         $query->execute([$userId, $userId, $userId]);
 
@@ -67,13 +70,26 @@ class Book
             return;
         }
 
-        // Do not overwrite images replaced by another request.
+        if (in_array($book['status'], ['restricted', 'pending'], true)) {
+            throw new RuntimeException('Listing locked for moderation.');
+        }
+        if ($book['status'] === 'changes') {
+            $old = $this->owned($userId, $book['id']);
+            if (!$old || $values === [
+                $old['title'], $old['author'], $old['edition'], $old['book_condition'],
+                $old['cover'], $old['description'] ?? '', $old['image_files'],
+            ]) {
+                throw new RuntimeException('Make the requested changes before resubmitting.');
+            }
+        }
         $query = $this->pdo->prepare(
             'UPDATE bookverse_books SET title = ?, author = ?, edition = ?, book_condition = ?,
-             cover = ?, description = ?, image_files = ? WHERE id = ? AND owner_id = ? AND image_files = ?'
+             cover = ?, description = ?, image_files = ?, status = ?, revision = revision + 1
+             WHERE id = ? AND owner_id = ? AND revision = ?'
         );
-        $query->execute([...$values, $book['id'], $userId, $book['image_files']]);
-        if (!$query->rowCount() && ($this->owned($userId, $book['id'])['image_files'] ?? null) !== $book['image_files']) {
+        $status = $book['status'] === 'changes' ? 'pending' : 'published';
+        $query->execute([...$values, $status, $book['id'], $userId, $book['revision']]);
+        if (!$query->rowCount()) {
             throw new RuntimeException('This listing changed. Reload it before updating.');
         }
     }
@@ -92,7 +108,7 @@ class Book
         if ($enabled) {
             $query = $this->pdo->prepare(
                 'INSERT INTO bookverse_marks (user_id, book_id, kind)
-                 SELECT ?, id, ? FROM bookverse_books WHERE id = ? AND owner_id <> ?
+                 SELECT ?, id, ? FROM bookverse_books WHERE id = ? AND owner_id <> ? AND status = \'published\'
                  ON DUPLICATE KEY UPDATE kind = bookverse_marks.kind'
             );
             $query->execute([$userId, $kind, $bookId, $userId]);

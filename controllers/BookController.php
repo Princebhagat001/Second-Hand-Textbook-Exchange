@@ -59,12 +59,19 @@ class BookController
             'title' => '', 'author' => '', 'edition' => '', 'book_condition' => 'Good',
             'cover' => '', 'description' => '', 'image_files' => '[]',
         ];
+        if ($editing && in_array($book['status'], ['restricted', 'pending'], true)) {
+            redirectTo('activity');
+        }
         $images = json_decode($book['image_files'], true);
         $conditions = Book::CONDITIONS;
         $covers = Book::COVERS;
         $error = '';
 
         if ($method === 'POST') {
+            if ($editing && inputText($_POST, 'revision') !== (string) $book['revision']) {
+                $_SESSION['book_notice'] = 'Listing changed. Please reopen it.';
+                redirectTo('activity');
+            }
             foreach (['title', 'author', 'edition', 'cover', 'description', 'condition'] as $key) {
                 $field = $key === 'condition' ? 'book_condition' : $key;
                 $book[$field] = inputText($_POST, $key);
@@ -117,7 +124,9 @@ class BookController
         }
 
         BookImages::remove($removed);
-        $_SESSION['book_notice'] = isset($book['id']) ? 'Listing updated.' : 'Listing published.';
+        $_SESSION['book_notice'] = ($book['status'] ?? '') === 'changes'
+            ? 'Resubmitted for admin approval.'
+            : (isset($book['id']) ? 'Listing updated.' : 'Listing published.');
         redirectTo('activity');
     }
 

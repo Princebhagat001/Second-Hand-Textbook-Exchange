@@ -60,13 +60,18 @@ class AuthController
             return $error;
         }
 
-        $id = (new User(database()))->authenticate($email, $password);
-        if ($id === null || !session_regenerate_id(true)) {
+        $users = new User(database());
+        $id = $users->authenticate($email, $password);
+        $account = $id ? $users->findById($id) : null;
+        if ($account && $account['blocked']) {
+            return 'Account restricted. Access returns 24 hours after the restriction began.';
+        }
+        if (!$account || !session_regenerate_id(true)) {
             return $error;
         }
 
         $_SESSION = ['user_id' => $id, 'last_activity' => time()];
-        redirectTo('home');
+        redirectTo($account['role'] === 'admin' ? 'admin' : 'home');
     }
 
     public function logout(): never

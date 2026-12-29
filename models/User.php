@@ -52,7 +52,7 @@ class User
     public function findById(int $id): ?array
     {
         $query = $this->pdo->prepare(
-            'SELECT id, nickname, email, role FROM bookverse_users WHERE id = ?'
+            'SELECT id, nickname, email, role, restricted_until > UTC_TIMESTAMP() AS blocked FROM bookverse_users WHERE id = ?'
         );
         $query->execute([$id]);
 

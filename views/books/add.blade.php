@@ -1,6 +1,12 @@
 <form class="add-book" method="post" enctype="multipart/form-data"
       action="{{ $editing ? '?page=edit&id=' . $book['id'] : '?page=add' }}">
     @include('partials.token')
+    @if($editing)
+        <input type="hidden" name="revision" value="{{ $book['revision'] }}">
+        @if($book['status'] === 'changes')
+            <p><strong>Changes requested</strong> · {{ $book['review_note'] }}</p>
+        @endif
+    @endif
 
     @if($error)
         <p role="alert">{{ $error }}</p>
@@ -60,6 +66,6 @@
     @endif
 
     <input type="file" id="images" name="images[]" accept=".png,.jpg,.jpeg" multiple aria-describedby="photo-help">
-    <button type="submit">{{ $editing ? 'Save changes' : 'Publish listing' }}</button>
+    <button type="submit">{{ $editing ? ($book['status'] === 'changes' ? 'Resubmit for approval' : 'Save changes') : 'Publish listing' }}</button>
     <a href="?page={{ $editing ? 'activity' : 'home' }}">Cancel</a>
 </form>

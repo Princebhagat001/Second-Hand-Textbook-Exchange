@@ -40,9 +40,26 @@ $create_table = "CREATE TABLE IF NOT EXISTS bookverse_books (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 $pdo->exec($create_table);
 
+if (!$pdo->query("SHOW COLUMNS FROM bookverse_users LIKE 'restricted_until'")->fetch()) {
+    $pdo->exec("ALTER TABLE bookverse_users ADD restricted_until DATETIME NULL");
+}
+
+$pdo->exec("CREATE TABLE IF NOT EXISTS bookverse_actions (
+    id INT UNSIGNED PRIMARY KEY AUTO_INCREMENT,
+    admin_id INT UNSIGNED NOT NULL,
+    target VARCHAR(255) NOT NULL,
+    action_name VARCHAR(32) NOT NULL,
+    reason VARCHAR(500) NOT NULL,
+    acted_at DATETIME NOT NULL,
+    FOREIGN KEY (admin_id) REFERENCES bookverse_users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
 // Upgrade existing listings without assigning an unknown cover type.
 $columns = $pdo->query('SHOW COLUMNS FROM bookverse_books')->fetchAll(PDO::FETCH_COLUMN);
 foreach ([
+    'status' => "ENUM('published','restricted','changes','pending') NOT NULL DEFAULT 'published'",
+    'review_note' => "VARCHAR(500) NOT NULL DEFAULT ''",
+    'revision' => 'INT UNSIGNED NOT NULL DEFAULT 0',
     'cover' => 'VARCHAR(16) DEFAULT NULL',
     'description' => 'TEXT',
     'image_files' => "VARCHAR(160) NOT NULL DEFAULT '[]'",
